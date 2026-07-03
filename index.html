@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>動物記憶配對遊戲</title>
+
+  <style>
+    /* =========================
+       基礎設定
+    ========================= */
+
+    :root {
+      --background: #fff7e8;
+      --card-back: #ff9f68;
+      --card-front: #ffffff;
+      --primary: #4f7c67;
+      --primary-dark: #315544;
+      --text: #313631;
+      --soft-text: #777d77;
+      --yellow: #ffd56a;
+      --shadow: 0 12px 30px rgba(64, 73, 66, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 40px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      background:
+        radial-gradient(
+          circle at 15% 20%,
+          rgba(255, 213, 106, 0.4),
+          transparent 24%
+        ),
+        radial-gradient(
+          circle at 90% 85%,
+          rgba(113, 173, 145, 0.25),
+          transparent 28%
+        ),
+        var(--background);
+
+      color: var(--text);
+      font-family:
+        "Noto Sans TC",
+        "Microsoft JhengHei",
+        sans-serif;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    /* =========================
+       遊戲外框
+    ========================= */
+
+    .game-container {
+      width: min(100%, 720px);
+    }
+
+    .game-header {
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      margin-bottom: 8px;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      font-size: clamp(32px, 6vw, 52px);
+      line-height: 1.15;
+    }
+
+    .description {
+      color: var(--soft-text);
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    /* =========================
+       狀態資訊
+    ========================= */
+
+    .game-panel {
+      margin-bottom: 22px;
+      padding: 18px 22px;
+
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.84);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .stats {
+      display: flex;
+      gap: 28px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      color: var(--soft-text);
+      font-size: 12px;
+    }
+
+    .stat-value {
+      color: var(--primary-dark);
+      font-size: 21px;
+      font-weight: 900;
+    }
+
+    .restart-button {
+      padding: 12px 18px;
+
+      border: 0;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #ffffff;
+
+      font-weight: 800;
+      cursor: pointer;
+
+      transition:
+        transform 0.2s ease,
+        background 0.2s ease;
+    }
+
+    .restart-button:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+    }
+
+    .restart-button:active {
+      transform: translateY(0);
+    }
+
+    /* =========================
+       卡牌區域
+    ========================= */
+
+    .game-board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      perspective: 1000px;
+    }
+
+    .card {
+      position: relative;
+      aspect-ratio: 1 / 1.15;
+
+      border: 0;
+      border-radius: 20px;
+      background: transparent;
+
+      cursor: pointer;
+      perspective: 1000px;
+    }
+
+    .card-inner {
+      position: absolute;
+      inset: 0;
+
+      border-radius: inherit;
+      box-shadow: var(--shadow);
+
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.2, 0.75, 0.25, 1);
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      border-radius: inherit;
+      backface-visibility: hidden;
+    }
+
+    .card-back {
+      flex-direction: column;
+      gap: 7px;
+
+      background:
+        radial-gradient(
+          circle at 30% 25%,
+          rgba(255, 255, 255, 0.25),
+          transparent 28%
+        ),
+        var(--card-back);
+
+      color: #ffffff;
+    }
+
+    .card-back-icon {
+      font-size: clamp(30px, 7vw, 48px);
+    }
+
+    .card-back-text {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+    }
+
+    .card-front {
+      background: var(--card-front);
+      font-size: clamp(38px, 8vw, 64px);
+      transform: rotateY(180deg);
+    }
+
+    .card:not(.flipped):not(.matched):hover .card-inner {
+      transform: translateY(-5px) rotateZ(-1deg);
+    }
+
+    .card.matched {
+      cursor: default;
+    }
+
+    .card.matched .card-front {
+      background: #e8f6ec;
+      animation: matchedBounce 0.45s ease;
+    }
+
+    @keyframes matchedBounce {
+      0% {
+        transform: rotateY(180deg) scale(1);
+      }
+
+      50% {
+        transform: rotateY(180deg) scale(1.1);
+      }
+
+      100% {
+        transform: rotateY(180deg) scale(1);
+      }
+    }
+
+    /* =========================
+       完成彈窗
+    ========================= */
+
+    .result-modal {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      background: rgba(25, 35, 29, 0.55);
+      backdrop-filter: blur(7px);
+
+      opacity: 0;
+      visibility: hidden;
+
+      transition:
+        opacity 0.3s ease,
+        visibility 0.3s ease;
+    }
+
+    .result-modal.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .result-card {
+      width: min(100%, 420px);
+      padding: 38px 28px;
+
+      border-radius: 28px;
+      background: #ffffff;
+      box-shadow: 0 25px 70px rgba(22, 31, 25, 0.25);
+
+      text-align: center;
+
+      transform: translateY(20px) scale(0.96);
+      transition: transform 0.3s ease;
+    }
+
+    .result-modal.show .result-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .result-emoji {
+      margin-bottom: 14px;
+      font-size: 64px;
+    }
+
+    .result-card h2 {
+      margin-bottom: 12px;
+      font-size: 30px;
+    }
+
+    .result-card p {
+      margin-bottom: 24px;
+      color: var(--soft-text);
+      line-height: 1.8;
+    }
+
+    .play-again-button {
+      width: 100%;
+      padding: 14px 20px;
+
+      border: 0;
+      border-radius: 14px;
+      background: var(--yellow);
+      color: var(--text);
+
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+
+      transition:
+        transform 0.2s ease,
+        filter 0.2s ease;
+    }
+
+    .play-again-button:hover {
+      filter: brightness(0.97);
+      transform: translateY(-2px);
+    }
+
+    /* =========================
+       手機版
+    ========================= */
+
+    @media (max-width: 560px) {
+      body {
+        padding: 24px 14px;
+        align-items: flex-start;
+      }
+
+      .game-panel {
+        padding: 15px;
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .stats {
+        justify-content: space-between;
+      }
+
+      .restart-button {
+        width: 100%;
+      }
+
+      .game-board {
+        gap: 10px;
+      }
+
+      .card {
+        border-radius: 15px;
+      }
+
+      .card-back-text {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="game-container">
+
+    <header class="game-header">
+      <p class="eyebrow">ANIMAL MEMORY GAME</p>
+
+      <h1>動物記憶配對</h1>
+
+      <p class="description">
+        翻開兩張卡牌，找出相同的動物。<br>
+        用最少步數完成所有配對。
+      </p>
+    </header>
+
+    <section class="game-panel" aria-label="遊戲資訊">
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label">步數</span>
+          <strong class="stat-value" id="moves">0</strong>
+        </div>
+
+        <div class="stat">
+          <span class="stat-label">已配對</span>
+          <strong class="stat-value">
+            <span id="matched">0</span> / 6
+          </strong>
+        </div>
+
+        <div class="stat">
+          <span class="stat-label">時間</span>
+          <strong class="stat-value" id="timer">00:00</strong>
+        </div>
+      </div>
+
+      <button
+        class="restart-button"
+        id="restartButton"
+        type="button"
+      >
+        重新開始
+      </button>
+
+    </section>
+
+    <section
+      class="game-board"
+      id="gameBoard"
+      aria-label="動物記憶卡牌"
+    ></section>
+
+  </main>
+
+  <!-- 遊戲完成彈窗 -->
+  <div
+    class="result-modal"
+    id="resultModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resultTitle"
+  >
+    <div class="result-card">
+
+      <div class="result-emoji">🎉</div>
+
+      <h2 id="resultTitle">全部配對完成！</h2>
+
+      <p>
+        你用了
+        <strong id="finalMoves">0</strong>
+        步，完成時間是
+        <strong id="finalTime">00:00</strong>。
+      </p>
+
+      <button
+        class="play-again-button"
+        id="playAgainButton"
+        type="button"
+      >
+        再玩一次
+      </button>
+
+    </div>
+  </div>
+
+  <script>
+    /* =========================
+       遊戲資料
+    ========================= */
+
+    const animals = [
+      "🐶",
+      "🐱",
+      "🐰",
+      "🦊",
+      "🐼",
+      "🐸"
+    ];
+
+    const gameBoard = document.getElementById("gameBoard");
+    const movesElement = document.getElementById("moves");
+    const matchedElement = document.getElementById("matched");
+    const timerElement = document.getElementById("timer");
+
+    const restartButton = document.getElementById("restartButton");
+    const playAgainButton = document.getElementById("playAgainButton");
+
+    const resultModal = document.getElementById("resultModal");
+    const finalMovesElement = document.getElementById("finalMoves");
+    const finalTimeElement = document.getElementById("finalTime");
+
+    let firstCard = null;
+    let secondCard = null;
+
+    let boardLocked = false;
+    let moves = 0;
+    let matchedPairs = 0;
+
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let timerStarted = false;
+
+    /* =========================
+       洗牌
+    ========================= */
+
+    function shuffleCards(cards) {
+      const shuffledCards = [...cards];
+
+      for (let index = shuffledCards.length - 1; index > 0; index--) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+
+        [
+          shuffledCards[index],
+          shuffledCards[randomIndex]
+        ] = [
+          shuffledCards[randomIndex],
+          shuffledCards[index]
+        ];
+      }
+
+      return shuffledCards;
+    }
+
+    /* =========================
+       建立遊戲
+    ========================= */
+
+    function startGame() {
+      resetGameState();
+
+      const cardValues = shuffleCards([
+        ...animals,
+        ...animals
+      ]);
+
+      gameBoard.innerHTML = "";
+
+      cardValues.forEach((animal, index) => {
+        const card = createCard(animal, index);
+        gameBoard.appendChild(card);
+      });
+    }
+
+    function createCard(animal, index) {
+      const card = document.createElement("button");
+
+      card.className = "card";
+      card.type = "button";
+      card.dataset.animal = animal;
+
+      card.setAttribute(
+        "aria-label",
+        `第 ${index + 1} 張動物卡牌，尚未翻開`
+      );
+
+      card.innerHTML = `
+        <span class="card-inner">
+
+          <span class="card-face card-back">
+            <span class="card-back-icon">🐾</span>
+            <span class="card-back-text">FIND A FRIEND</span>
+          </span>
+
+          <span class="card-face card-front">
+            ${animal}
+          </span>
+
+        </span>
+      `;
+
+      card.addEventListener("click", handleCardClick);
+
+      return card;
+    }
+
+    /* =========================
+       翻牌邏輯
+    ========================= */
+
+    function handleCardClick(event) {
+      const selectedCard = event.currentTarget;
+
+      if (
+        boardLocked ||
+        selectedCard === firstCard ||
+        selectedCard.classList.contains("matched")
+      ) {
+        return;
+      }
+
+      if (!timerStarted) {
+        startTimer();
+      }
+
+      flipCard(selectedCard);
+
+      if (!firstCard) {
+        firstCard = selectedCard;
+        return;
+      }
+
+      secondCard = selectedCard;
+
+      moves += 1;
+      movesElement.textContent = moves;
+
+      checkForMatch();
+    }
+
+    function flipCard(card) {
+      card.classList.add("flipped");
+
+      card.setAttribute(
+        "aria-label",
+        `已翻開的動物卡牌：${card.dataset.animal}`
+      );
+    }
+
+    function checkForMatch() {
+      const isMatch =
+        firstCard.dataset.animal === secondCard.dataset.animal;
+
+      if (isMatch) {
+        handleMatchedCards();
+      } else {
+        handleUnmatchedCards();
+      }
+    }
+
+    function handleMatchedCards() {
+      firstCard.classList.add("matched");
+      secondCard.classList.add("matched");
+
+      firstCard.disabled = true;
+      secondCard.disabled = true;
+
+      matchedPairs += 1;
+      matchedElement.textContent = matchedPairs;
+
+      resetSelectedCards();
+
+      if (matchedPairs === animals.length) {
+        finishGame();
+      }
+    }
+
+    function handleUnmatchedCards() {
+      boardLocked = true;
+
+      window.setTimeout(() => {
+        firstCard.classList.remove("flipped");
+        secondCard.classList.remove("flipped");
+
+        firstCard.setAttribute(
+          "aria-label",
+          "動物卡牌，尚未翻開"
+        );
+
+        secondCard.setAttribute(
+          "aria-label",
+          "動物卡牌，尚未翻開"
+        );
+
+        resetSelectedCards();
+      }, 850);
+    }
+
+    function resetSelectedCards() {
+      firstCard = null;
+      secondCard = null;
+      boardLocked = false;
+    }
+
+    /* =========================
+       計時器
+    ========================= */
+
+    function startTimer() {
+      timerStarted = true;
+
+      timerInterval = window.setInterval(() => {
+        elapsedSeconds += 1;
+        timerElement.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        window.clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function formatTime(totalSeconds) {
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    /* =========================
+       遊戲完成
+    ========================= */
+
+    function finishGame() {
+      stopTimer();
+
+      window.setTimeout(() => {
+        finalMovesElement.textContent = moves;
+        finalTimeElement.textContent = formatTime(elapsedSeconds);
+
+        resultModal.classList.add("show");
+        playAgainButton.focus();
+      }, 500);
+    }
+
+    /* =========================
+       重置遊戲
+    ========================= */
+
+    function resetGameState() {
+      stopTimer();
+
+      firstCard = null;
+      secondCard = null;
+
+      boardLocked = false;
+      moves = 0;
+      matchedPairs = 0;
+
+      elapsedSeconds = 0;
+      timerStarted = false;
+
+      movesElement.textContent = "0";
+      matchedElement.textContent = "0";
+      timerElement.textContent = "00:00";
+
+      resultModal.classList.remove("show");
+    }
+
+    restartButton.addEventListener("click", startGame);
+    playAgainButton.addEventListener("click", startGame);
+
+    resultModal.addEventListener("click", (event) => {
+      if (event.target === resultModal) {
+        resultModal.classList.remove("show");
+      }
+    });
+
+    /* 初次載入 */
+    startGame();
+  </script>
+
+</body>
+</html>
